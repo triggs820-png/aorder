@@ -1,171 +1,269 @@
-const API_URL = import.meta.env.VITE_GOOGLE_SHEETS_API_URL;
+import { createClient } from '@supabase/supabase-js';
 
-class GoogleSheetsService {
-    async _request(endpoint, method = 'GET', body = null) {
-        const options = {
-            method,
-            headers: {
-                'Content-Type': 'application/json',
-            },
-        };
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-        if (body) {
-            options.body = JSON.stringify(body);
-        }
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        try {
-            const response = await fetch(`${API_URL}${endpoint}`, options);
-            if (!response.ok) {
-                throw new Error(`API call failed: ${response.statusText}`);
-            }
-            return await response.json();
-        } catch (error) {
-            console.error('API Error:', error);
-            throw error;
-        }
-    }
-
+class SupabaseService {
     // --- Items ---
     async fetchItems() {
-        const data = await this._request('/item');
-        return data.item || data; // Handle { item: [...] } or [...]
+        const { data, error } = await supabase
+            .from('items')
+            .select('*, categories(*)'); // Join to get all category fields (likely 'name' or 'category_name')
+        if (error) throw error;
+        return data;
     }
 
     async addItem(itemData) {
-        // Generate ID if not provided (though usually API handles ID)
-        // For consistency with previous mock, we might generate it or let API do it.
-        // Assuming API expects { item: { ... } } or just { ... }
-        // Let's assume Sheety structure: { item: { ... } }
-        const payload = { item: { ...itemData, item_id: 'i' + Date.now() } };
-        return await this._request('/item', 'POST', payload);
+        // Remove 'id' if present to let Supabase generate it
+        const { id, ...dataToInsert } = itemData;
+        const { data, error } = await supabase
+            .from('items')
+            .insert(dataToInsert)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 
-    async updateItem(itemId, itemData) {
-        // Need to find the row ID or use a filter. 
-        // Assuming the API supports updating by a unique column or we have the row ID.
-        // For simplicity in this migration, we'll assume we pass the row ID or the API allows filtering.
-        // However, standard Sheety/Sheetsu often uses row index or a specific ID column if configured.
-        // Let's assume we can pass the item_id to the URL if configured, OR we have to find it first.
-        // To keep it simple and robust for a "mock" replacement:
-        // We will assume the API endpoint /items/[itemId] works if we treat item_id as the ID, 
-        // OR we might need to fetch all, find the row, then update.
-        // Let's implement a "find and update" strategy if we don't know the row ID structure.
-
-        // BUT, for this task, let's assume standard REST: PUT /items/[id]
-        // We might need to map our 'item_id' to the sheet's 'id' column if they differ.
-        // Let's assume the 'itemId' passed here IS the identifier the API needs.
-        const payload = { item: itemData };
-        return await this._request(`/item/${itemId}`, 'PUT', payload);
+    async updateItem(id, itemData) {
+        const { data, error } = await supabase
+            .from('items')
+            .update(itemData)
+            .eq('id', id)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 
-    async deleteItem(itemId) {
-        return await this._request(`/item/${itemId}`, 'DELETE');
+    async deleteItem(id) {
+        const { error } = await supabase
+            .from('items')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+        return true;
     }
 
     // --- Suppliers ---
     async fetchSuppliers() {
-        const data = await this._request('/supplier');
-        return data.supplier || data;
+        const { data, error } = await supabase
+            .from('suppliers')
+            .select('*');
+        if (error) throw error;
+        return data;
     }
 
     // --- Categories ---
     async fetchCategories() {
-        const data = await this._request('/category');
-        return data.category || data;
+        const { data, error } = await supabase
+            .from('categories')
+            .select('*');
+        if (error) throw error;
+        return data;
     }
 
     // --- Orders ---
     async fetchOrders() {
-        const data = await this._request('/order');
-        return data.order || data;
+        const { data, error } = await supabase
+            .from('orders')
+            .select('*, supplier:suppliers(name)') // Join with suppliers to get name
+        if (error) throw error;
+        return data;
     }
 
     async createOrder(orderData) {
-        const orderId = 'o' + Date.now();
-        const payload = { order: { ...orderData, order_id: orderId, status: 'Ordered' } };
-        const response = await this._request('/order', 'POST', payload);
-        return { ...payload.order, ...response }; // Return combined data
+        // Remove 'id'/`order_id` if present to let Supabase generate it, usually.
+        // However, the app logic generates a custom 'order_id' (e.g. 'o12345').
+        // If the table scheme uses a text PK 'order_id', we pass it.
+        // If it uses auto-int 'id', we should probably store 'order_id' as a separate column or change logic.
+        // Given Sheety migration, likely 'order_id' exists as a text column. We will pass it.
+
+        const { data, error } = await supabase
+            .from('orders')
+            .insert(orderData)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 
-    async updateOrder(orderId, updates) {
-        const payload = { order: updates };
-        return await this._request(`/order/${orderId}`, 'PUT', payload);
+    async updateOrder(id, updates) {
+        // Assuming 'id' passed here is the PK.
+        // If we are passing the custom order_id ('o...') but the PK is int, this might fail unless we query by order_id.
+        // However, standardizing on PK 'id' is safer if possible.
+        // Let's assume for now usage matches table structure. 
+        // If previously using sheetyId(row id), we now use Supabase 'id'.
+
+        const { data, error } = await supabase
+            .from('orders')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+
+        // Fallback: If no rows updated, maybe it was the PK? 
+        // Actually, Supabase update returns data.
+
+        if (error) throw error;
+        return data;
     }
 
-    async deleteOrder(orderId) {
-        // Also need to delete associated order items?
-        // In a real DB, cascade delete. Here, we might need to do it manually.
-        // Let's delete the order first.
-        await this._request(`/order/${orderId}`, 'DELETE');
-
-        // TODO: Delete associated order items. 
-        // Fetch all order items, filter by orderId, delete them.
-        // This might be slow, but it's correct for a NoSQL-like sheet structure.
-        const allItems = await this.fetchOrderItems();
-        const itemsToDelete = allItems.filter(i => i.order_fk === orderId);
-        await Promise.all(itemsToDelete.map(item => this.deleteOrderItem(item.id))); // Assuming 'id' is the sheet row ID
+    async deleteOrder(id) {
+        const { error } = await supabase
+            .from('orders')
+            .delete()
+            .eq('id', id); // Consistent with update
+        if (error) throw error;
+        return true;
     }
 
     // --- Order Items ---
     async fetchOrderItems() {
-        const data = await this._request('/orderItem');
-        return data.orderItem || data;
+        const { data, error } = await supabase
+            .from('order_items')
+            .select('*');
+        if (error) throw error;
+        return data;
     }
 
     async addOrderItem(orderId, itemData) {
+        // Construct payload
         const payload = {
-            orderItem: {
-                order_item_id: 'oi' + Math.random().toString(36).substr(2, 9),
-                order_fk: orderId,
-                item_fk: itemData.item_id,
-                ordered_quantity: itemData.quantity,
-                actual_purchase_price: 0,
-                is_purchased: false
-            }
+            order_id: orderId, // Corrected to order_id as requested
+            item_id: itemData.item_id, // Corrected to item_id
+            quantity: itemData.quantity, // Corrected to 'quantity'
+            actual_purchase_price: 0,
+            is_purchased: false,
+            // order_item_id? If DB generates UUID/int, we don't send.
+            // If the schema requires a custom ID string, we generate it.
+            // Let's assume Supabase handles ID.
         };
-        return await this._request('/orderItem', 'POST', payload);
+
+        const { data, error } = await supabase
+            .from('order_items')
+            .insert(payload)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 
-    async updateOrderItem(orderItemId, updates) {
-        const payload = { orderItem: updates };
-        return await this._request(`/orderItem/${orderItemId}`, 'PUT', payload);
+    async updateOrderItem(id, updates) {
+        // id here is likely the PK.
+        const { data, error } = await supabase
+            .from('order_items')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 
-    async deleteOrderItem(orderItemId) {
-        return await this._request(`/orderItem/${orderItemId}`, 'DELETE');
+    async deleteOrderItem(id) {
+        const { error } = await supabase
+            .from('order_items')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+        return true;
+    }
+
+    // --- Item Suppliers ---
+    async fetchItemSuppliers() {
+        const { data, error } = await supabase
+            .from('item_suppliers')
+            .select('*');
+        if (error) throw error;
+        return data;
+    }
+
+    async createItemSupplier(data) {
+        const { data: result, error } = await supabase
+            .from('item_suppliers')
+            .insert(data)
+            .select()
+            .single();
+        if (error) throw error;
+        return result;
+    }
+
+    async deleteItemSupplier(id) {
+        const { error } = await supabase
+            .from('item_suppliers')
+            .delete()
+            .eq('id', id);
+        if (error) throw error;
+        return true;
     }
 
     // --- Complex Operations ---
     async getOrderDetails(orderId) {
-        // Parallel fetch for efficiency
-        const [orders, orderItems, items] = await Promise.all([
-            this.fetchOrders(),
-            this.fetchOrderItems(),
-            this.fetchItems()
-        ]);
+        if (!orderId) return null;
+        // Fetch order with items using join
+        const { data: order, error } = await supabase
+            .from('orders')
+            .select(`
+                *,
+                supplier:suppliers(name),
+                items:order_items (
+                    *,
+                    item_def:items (
+                        name,
+                        avg_purchase_price
+                    )
+                )
+            `)
+            .eq('id', orderId) // Corrected to 'id' (PK)
+            .maybeSingle();
 
-        const order = orders.find(o => o.order_id === orderId);
+        if (error) throw error;
         if (!order) return null;
 
-        const relevantItems = orderItems
-            .filter(oi => oi.order_fk === orderId)
-            .map(oi => {
-                const itemDef = items.find(i => i.item_id === oi.item_fk);
-                return {
-                    ...oi,
-                    item_name: itemDef?.name,
-                    item_price: itemDef?.avg_purchase_price
-                };
-            });
+        // Flatten structure for UI compatibility if needed
+        // The UI expects order.items array.
+        // Supabase returns nested objects based on relation names.
+        // We aliases 'order_items' to 'items' in the query.
 
-        return { ...order, items: relevantItems };
+        // Map items to flatten item_def
+        const mappedItems = order.items.map(oi => ({
+            ...oi,
+            item_name: oi.item_def?.name,
+            item_price: oi.item_def?.avg_purchase_price
+        }));
+
+        return {
+            ...order,
+            items: mappedItems
+        };
     }
 
-    // Helper to get items by supplier (client-side filtering for now)
     async getItemsBySupplier(supplierId) {
-        const items = await this.fetchItems();
-        return items.filter(item => item.primary_supplier_fk === supplierId);
+        // Join items through item_suppliers
+        // Use client-side filtering approach for robustness with exact column names
+
+        const { data: itemSuppliers, error: isError } = await supabase
+            .from('item_suppliers')
+            .select('item_id') // Corrected column name
+            .eq('supplier_id', supplierId); // Corrected column name
+
+        if (isError) throw isError;
+
+        const itemIds = itemSuppliers.map(is => is.item_id); // Corrected property access
+
+        if (itemIds.length === 0) return [];
+
+        const { data: items, error: iError } = await supabase
+            .from('items')
+            .select('*')
+            .in('id', itemIds);
+
+        if (iError) throw iError;
+        return items;
     }
 }
 
-export const db = new GoogleSheetsService();
+export const db = new SupabaseService();

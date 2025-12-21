@@ -11,10 +11,10 @@ const initialData = {
         { supplier_id: 's4', name: 'Walmart', contact_person: 'Manager', phone: '555-0505', email: 'contact@walmart.com' }
     ],
     categories: [
-        { category_id: 'c1', large_category_name: 'Food', medium_category_name: 'Fresh' },
-        { category_id: 'c2', large_category_name: 'Food', medium_category_name: 'Snacks' },
-        { category_id: 'c3', large_category_name: 'Beverage', medium_category_name: 'Soft Drinks' },
-        { category_id: 'c4', large_category_name: 'Beverage', medium_category_name: 'Alcohol' }
+        { category_id: 'c1', category_name: 'Food - Fresh' },
+        { category_id: 'c2', category_name: 'Food - Snacks' },
+        { category_id: 'c3', category_name: 'Beverage - Soft Drinks' },
+        { category_id: 'c4', category_name: 'Beverage - Alcohol' }
     ],
     items: [
         { item_id: 'i1', name: 'Apple', category_fk: 'c1', selling_price: 1.50, avg_purchase_price: 0.80, primary_supplier_fk: 's1' },
