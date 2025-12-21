@@ -27,7 +27,16 @@ const NewOrder = () => {
                     db.fetchSuppliers(),
                     db.fetchCategories()
                 ]);
-                setSuppliers(suppliersData);
+                // Deduplicate suppliers by name
+                const uniqueSuppliers = Object.values(
+                    suppliersData.reduce((acc, current) => {
+                        if (!acc[current.name]) {
+                            acc[current.name] = current;
+                        }
+                        return acc;
+                    }, {})
+                );
+                setSuppliers(uniqueSuppliers);
                 setCategories(categoriesData);
             } catch (error) {
                 console.error("Failed to fetch initial data:", error);
