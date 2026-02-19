@@ -52,7 +52,8 @@ const OrderDetail = () => {
                     // Initialize UI state with DB values or defaults
                     // If purchased_quantity is null (new), default to requested quantity
                     ui_purchased_quantity: i.purchased_quantity !== null && i.purchased_quantity !== undefined ? i.purchased_quantity : i.quantity,
-                    ui_purchase_price: i.actual_purchase_price || i.item_price || 0
+                    ui_purchase_price: i.actual_purchase_price || i.item_price || 0,
+                    ui_is_purchased: i.is_purchased || false
                 }));
                 setItems(mappedItems);
             }
@@ -104,6 +105,12 @@ const OrderDetail = () => {
         ));
     };
 
+    const handleCheckboxChange = (itemId) => {
+        setItems(prev => prev.map(item =>
+            item.order_item_id === itemId ? { ...item, ui_is_purchased: !item.ui_is_purchased } : item
+        ));
+    };
+
     // Save All Changes
     const handleSaveOrder = async () => {
         if (!window.confirm("변경사항을 저장하시겠습니까? 구매가가 아이템 원가에 반영됩니다.")) return;
@@ -125,7 +132,7 @@ const OrderDetail = () => {
                 await db.updateOrderItem(item.order_item_id, {
                     purchased_quantity: purchasedQty,
                     actual_purchase_price: purchasePrice,
-                    is_purchased: true // Mark as purchased/reviewed
+                    is_purchased: item.ui_is_purchased // Use checkbox state
                 });
 
                 // 2. Update Master Item Cost (only if price > 0)
@@ -266,10 +273,10 @@ const OrderDetail = () => {
             <div className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
                 {/* Desktop/Tablet Header - Hidden on small mobile if too cramped, but let's try to keep it */}
                 <div className="hidden sm:grid grid-cols-12 gap-4 p-4 bg-gray-50 border-b text-sm font-medium text-gray-500">
-                    <div className="col-span-4">상품 정보</div>
+                    <div className="col-span-5">상품 정보 (구매확정)</div>
                     <div className="col-span-2 text-center">요청 필요 수량</div>
                     <div className="col-span-2 text-center">구매 수량</div>
-                    <div className="col-span-3 text-center">구매 단가 ($)</div>
+                    <div className="col-span-2 text-center">구매 단가 ($)</div>
                     <div className="col-span-1 text-center">삭제</div>
                 </div>
 
@@ -277,10 +284,25 @@ const OrderDetail = () => {
                     {items.map(item => (
                         <div key={item.order_item_id} className="p-4 sm:grid sm:grid-cols-12 sm:gap-4 sm:items-center flex flex-col gap-3">
 
-                            {/* Product Info */}
-                            <div className="col-span-4">
-                                <div className="font-medium text-gray-900">{item.item_name}</div>
-                                <div className="text-xs text-gray-500">원가: ${(Number(item.item_price) || 0).toFixed(2)}</div>
+                            {/* Product Info & Checkbox */}
+                            <div className="col-span-5 flex items-start gap-3">
+                                {/* Checkbox */}
+                                <div className="flex-shrink-0 pt-0.5">
+                                    <input
+                                        type="checkbox"
+                                        className="w-5 h-5 text-primary-600 rounded focus:ring-primary-500 border-gray-300 cursor-pointer"
+                                        checked={item.ui_is_purchased}
+                                        onChange={() => handleCheckboxChange(item.order_item_id)}
+                                    />
+                                </div>
+                                {/* Info */}
+                                <div>
+                                    <div className="font-medium text-gray-900 line-through decoration-gray-400 decoration-2 break-all" style={{ textDecoration: item.ui_is_purchased ? 'line-through' : 'none', color: item.ui_is_purchased ? '#9CA3AF' : '#111827' }}>
+                                        {item.item_name}
+                                    </div>
+                                    {item.item_company && <div className="text-xs text-gray-500 mb-0.5">{item.item_company}</div>}
+                                    <div className="text-xs text-gray-500">원가: ${(Number(item.item_price) || 0).toFixed(2)}</div>
+                                </div>
                             </div>
 
                             {/* Mobile Label for Requested */}
@@ -307,7 +329,7 @@ const OrderDetail = () => {
                             </div>
 
                             {/* Purchase Price Input */}
-                            <div className="col-span-3 flex items-center justify-between sm:justify-center">
+                            <div className="col-span-2 flex items-center justify-between sm:justify-center">
                                 <span className="sm:hidden text-sm text-gray-500 mr-2">구매 단가 ($)</span>
                                 <div className="relative w-full sm:w-28">
                                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500">$</span>
@@ -399,6 +421,7 @@ const OrderDetail = () => {
                                                         {item.name}
                                                         {isExisting && <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">보유중</span>}
                                                     </div>
+                                                    {item.company && <div className="text-xs text-gray-500 mb-0.5">{item.company}</div>}
                                                     <div className="text-xs text-gray-500">${(Number(item.avg_purchase_price) || 0).toFixed(2)}</div>
                                                 </div>
                                             </div>

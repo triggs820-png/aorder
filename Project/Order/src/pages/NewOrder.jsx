@@ -263,6 +263,7 @@ const NewOrder = () => {
                                     <Card key={key} className="flex justify-between items-center p-3">
                                         <div className="flex-1">
                                             <div className="font-medium">{item.name}</div>
+                                            {item.company && <div className="text-xs text-gray-500 mb-0.5">{item.company}</div>}
                                             <div className="text-xs text-gray-500">원가: ${(Number(item.avg_purchase_price) || 0).toFixed(2)}</div>
                                         </div>
                                         <div className="w-24">

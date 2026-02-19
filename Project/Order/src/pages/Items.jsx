@@ -16,6 +16,7 @@ const Items = () => {
     // Form State
     const [newItem, setNewItem] = useState({
         name: '',
+        company: '',
         category_id: '',
         selling_price: '',
         avg_purchase_price: '',
@@ -91,6 +92,7 @@ const Items = () => {
 
         const itemData = {
             name: newItem.name,
+            company: newItem.company,
             category_id: newItem.category_id,
             selling_price: newItem.selling_price ? parseFloat(newItem.selling_price) : 0,
             avg_purchase_price: newItem.avg_purchase_price ? parseFloat(newItem.avg_purchase_price) : 0,
@@ -129,7 +131,7 @@ const Items = () => {
 
             setIsModalOpen(false);
             setEditingItem(null);
-            setNewItem({ name: '', category_id: '', selling_price: '', avg_purchase_price: '' });
+            setNewItem({ name: '', company: '', category_id: '', selling_price: '', avg_purchase_price: '' });
             setSelectedLargeCategory('');
             setSelectedSupplierIds([]);
             await refreshData();
@@ -157,6 +159,7 @@ const Items = () => {
 
         setNewItem({
             name: item.name,
+            company: item.company || '',
             category_id: currentCatId || '',
             selling_price: item.selling_price || '',
             avg_purchase_price: item.avg_purchase_price || '',
@@ -192,7 +195,8 @@ const Items = () => {
     const [filterMediumCategory, setFilterMediumCategory] = useState('');
 
     const filteredItems = items.filter(item => {
-        const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (item.company && item.company.toLowerCase().includes(searchTerm.toLowerCase()));
 
         let largeMatch = true;
         let mediumMatch = true;
@@ -286,7 +290,7 @@ const Items = () => {
                 </div>
                 <Button onClick={() => {
                     setEditingItem(null);
-                    setNewItem({ name: '', category_id: '', selling_price: '', avg_purchase_price: '' });
+                    setNewItem({ name: '', company: '', category_id: '', selling_price: '', avg_purchase_price: '' });
                     setSelectedLargeCategory('');
                     setSelectedSupplierIds([]);
                     setIsModalOpen(true);
@@ -304,7 +308,7 @@ const Items = () => {
                             <Search size={18} className="text-gray-400" />
                         </div>
                         <Input
-                            placeholder="상품명, 공급처 등으로 검색..."
+                            placeholder="상품명, 제조사, 공급처 등으로 검색..."
                             className="pl-10 h-11 bg-gray-50 border-transparent focus:bg-white transition-all"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -367,6 +371,9 @@ const Items = () => {
                                 <h3 className="text-lg font-bold text-gray-900 mb-1 line-clamp-1" title={item.name}>
                                     {item.name}
                                 </h3>
+                                {item.company && (
+                                    <div className="text-xs text-gray-500 mb-1">{item.company}</div>
+                                )}
 
                                 <div className="text-xs text-gray-500 mb-4 flex items-center gap-1">
                                     <Package size={12} />
@@ -409,6 +416,13 @@ const Items = () => {
                                 onChange={e => setNewItem({ ...newItem, name: e.target.value })}
                                 placeholder="예: 코카콜라 355ml"
                                 required
+                            />
+
+                            <Input
+                                label="제조사/회사"
+                                value={newItem.company}
+                                onChange={e => setNewItem({ ...newItem, company: e.target.value })}
+                                placeholder="예: Coca-Cola Company"
                             />
 
                             <div className="grid grid-cols-2 gap-4">

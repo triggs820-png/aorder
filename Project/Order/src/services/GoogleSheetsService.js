@@ -213,6 +213,7 @@ class SupabaseService {
                     *,
                     item_def:items (
                         name,
+                        company,
                         avg_purchase_price
                     )
                 )
@@ -232,6 +233,7 @@ class SupabaseService {
         const mappedItems = order.items.map(oi => ({
             ...oi,
             item_name: oi.item_def?.name,
+            item_company: oi.item_def?.company,
             item_price: oi.item_def?.avg_purchase_price
         }));
 
